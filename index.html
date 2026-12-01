@@ -92,6 +92,19 @@ h3::before{content:'';width:4px;height:15px;border-radius:2px;background:linear-
 .tg{font-style:normal;font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;flex:none}
 .tg.b{background:rgba(47,212,124,.15);color:var(--gr)}.tg.s{background:rgba(255,77,106,.15);color:var(--rd)}.tg.x{background:rgba(144,149,189,.15);color:var(--mu)}.tg.o{background:rgba(255,138,61,.16);color:var(--or)}
 .mu{color:var(--mu)}
+.md{margin-top:10px;background:var(--cd);border-radius:14px;padding:11px 12px}
+.mdT{display:flex;align-items:center;justify-content:space-between}
+.mdT b{font-size:14px;font-weight:900}
+.lk{font-size:11.5px;font-weight:800;color:#ffb07a;background:rgba(255,138,61,.14);padding:3px 8px;border-radius:8px;white-space:nowrap}
+.mdS{display:grid;grid-template-columns:1fr 1.4fr;gap:5px;margin-top:9px;background:var(--bg2);border-radius:11px;padding:3px}
+.mdS button{font-size:13px;font-weight:800;color:var(--mu);padding:8px 4px;border-radius:9px;white-space:nowrap}
+.mdS button.on{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+.mdP:empty{display:none}
+.mdP{margin-top:9px;border-radius:12px;padding:11px;background:linear-gradient(135deg,rgba(255,138,61,.18),rgba(139,92,246,.18));border:1px solid rgba(255,138,61,.35)}
+.mdP p{font-size:14px;font-weight:900;white-space:nowrap}.mdP p span{font-size:12px;font-weight:600;color:var(--mu);margin-left:4px}
+.mdP div{display:grid;grid-template-columns:1.4fr 1fr;gap:6px;margin-top:8px}
+.mdP button{padding:10px 4px;border-radius:10px;font-size:14px;font-weight:900}
+.mdP .ok{background:var(--gr);color:#04210f}.mdP .no{background:#2a2a5a;color:var(--tx)}
 /* 정보 탭 */
 .hero{border-radius:16px;padding:18px 16px;background:linear-gradient(135deg,#221a55,#121230);border:1px solid #2d2766;position:relative;overflow:hidden}
 .hero::after{content:'';position:absolute;right:-34px;top:-34px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,#000 32%,rgba(255,138,61,.55) 40%,rgba(139,92,246,.35) 55%,transparent 70%)}
@@ -165,6 +178,7 @@ h3::before{content:'';width:4px;height:15px;border-radius:2px;background:linear-
     <div><small>거래량 V′</small><b id="e3">-</b></div>
     <div><small>RSI</small><b id="e4">-</b></div>
    </div>
+   <div class="md"><div class="mdT"><b>운용 모드</b><span class="lk">🔒 수동 주문 차단</span></div><div class="mdS"><button data-m="auto" class="on">완전 자동</button><button data-m="semi">반자동 · 승인 후 주문</button></div><div class="mdP" id="mdP"></div></div>
    <div class="ps" id="pos"><h4>포지션 <span>신호 대기 중</span></h4></div>
    <div class="rk">
     <div><small>오늘 진입</small><b id="kN">0 / 4</b><div class="bar"><i id="kNb" style="width:0"></i></div></div>
@@ -207,7 +221,9 @@ h3::before{content:'';width:4px;height:15px;border-radius:2px;background:linear-
     <div><small>조기 청산</small><b>모멘텀</b><p>기울기 꺾이면 이익 확정</p></div>
     <div><small>모든 주문</small><b>손절 필수</b><p>손절 없는 주문은 없음</p></div>
    </div>
-   <p class="nt2">예) 잔고 1만 달러 → 1회 최대 손실 100달러, 하루 300달러 손실이면 자동 정지.</p>
+   <h3>운용 모드</h3>
+   <div class="sc"><p><b>완전 자동</b><em>신호 → 바로 주문</em></p><p><b>반자동</b><em>신호 → 승인 → 주문</em></p><p><b>수동 주문</b><em>차단 · 자동 청산</em></p></div>
+   <p class="nt2">어떤 모드든 진입은 엔진 신호로만 해요<br>예) 잔고 1만 달러 → 1회 최대 100달러 손실</p>
   </section>
 
   <section class="vw" id="v-sys">
@@ -281,6 +297,7 @@ function liveScore(b,p,dir){var r=score(b,p,dir);if(!r.f[1]&&(dir===1?b.d1>0:b.d
 Engine.prototype.log=function(t,c,x,r,rc){var L=this.S.log;L.unshift({t:t,c:c,x:x,r:r||'',rc:rc||'',at:this.S.bar});if(L.length>14)L.pop()};
 Engine.prototype.fmt=function(v){return v.toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1})};
 Engine.prototype.onClose=function(){var E=this,S=E.S,n=E.B.length,b=E.B[n-1],p=E.B[n-2];S.bar++;
+ if(E.pend&&S.bar-E.pend.bar>=2){E.log('만료','x','승인 시간 초과 · 신호 무시','만료','mu');E.pend=null}
  if(S.bar%R.barsDay===0){S.n=0;S.dayBal=S.bal;S.stopLog=0}
  /* 모멘텀 소멸 청산 */
  var q=S.pos;if(q){var pts=(b.c-q.px)*q.d;if(pts>=b.atr*R.fadeMin&&(q.d===1?(p.d1>0&&b.d1<=0):(p.d1<0&&b.d1>=0))){S.bal+=pts*q.lots;b.mk='x';E.log('청산','o','모멘텀 소멸 '+E.fmt(b.c),'+'+pts.toFixed(1)+'p','up');S.pos=null}}
@@ -290,9 +307,11 @@ Engine.prototype.onClose=function(){var E=this,S=E.S,n=E.B.length,b=E.B[n-1],p=E
  if(S.pos)return;
  if((S.dayBal-S.bal)>=S.dayBal*R.day/100){if(!S.stopLog){S.stopLog=1;E.log('정지','x','하루 손실 한도 도달','정지','dn')}return}
  if(S.n>=R.maxDay){if(!S.stopLog){S.stopLog=1;E.log('정지','x','하루 최대 진입 도달 · 내일 재개','정지','mu')}return}
- var d=cand.d,px=b.c,sl=b.atr*R.sl,tp=b.atr*R.tp,lots=Math.max(0.01,Math.floor(S.bal*R.risk/100/sl*100)/100);
- S.pos={d:d,px:px,sl:px-d*sl,tp:px+d*tp,lots:lots,at:n-1,sc:cand.r.s};S.n++;S.ent++;b.mk=d===1?'b':'s';
- E.log(d===1?'매수':'매도',d===1?'b':'s',E.fmt(px)+' 진입 · '+cand.r.s+'점',lots.toFixed(2)+'계약','')};
+ if(MODE==='semi'){E.pend={d:cand.d,sc:cand.r.s,atr:b.atr,bar:S.bar};E.log('확인','o',(cand.d===1?'매수':'매도')+' 신호 · '+cand.r.s+'점 · 승인 대기','대기','');return}
+ E.enter(cand.d,cand.r.s,b.c,b.atr,b)};
+Engine.prototype.enter=function(d,sc,px,atr,bar){var E=this,S=E.S,n=E.B.length,sl=atr*R.sl,tp=atr*R.tp,lots=Math.max(0.01,Math.floor(S.bal*R.risk/100/sl*100)/100);
+ S.pos={d:d,px:px,sl:px-d*sl,tp:px+d*tp,lots:lots,at:n-1,sc:sc};S.n++;S.ent++;bar.mk=d===1?'b':'s';
+ E.log(d===1?'매수':'매도',d===1?'b':'s',E.fmt(px)+' 진입 · '+sc+'점',lots.toFixed(2)+'계약','')};
 Engine.prototype.onTick=function(cur){var E=this,p=E.S.pos;if(!p)return;var hit=null,why='';
  if(p.d===1){if(cur.l<=p.sl){hit=p.sl;why=p.sl>p.px?'추적손절':'손절'}else if(cur.h>=p.tp){hit=p.tp;why='익절'}}
  else{if(cur.h>=p.sl){hit=p.sl;why=p.sl<p.px?'추적손절':'손절'}else if(cur.l<=p.tp){hit=p.tp;why='익절'}}
@@ -347,7 +366,13 @@ function panel(){var E=eng(),S=E.S,B=E.B,b=B[B.length-1],p=B[B.length-2],f=E.fmt
  $('kF').textContent=S.blk+'건';$('kFb').style.width=(S.det?S.blk/S.det*100:0)+'%';
  var e=$('pos'),q=S.pos;if(!q){e.className='ps';e.innerHTML='<h4>포지션 <span>신호 대기 중</span></h4>'}
  else{var pts=(b.c-q.px)*q.d;e.className='ps '+(q.d===1?'lo':'sh');e.innerHTML='<h4>'+(q.d===1?'매수':'매도')+' 보유 · '+q.lots.toFixed(2)+'계약 · '+q.sc+'점 <span class="'+(pts>=0?'up':'dn')+'">'+(pts>=0?'+':'')+pts.toFixed(1)+'p</span></h4><div class="r"><div><small>진입가</small><b>'+f(q.px)+'</b></div><div><small>손절</small><b class="dn">'+f(q.sl)+'</b></div><div><small>익절</small><b class="up">'+f(q.tp)+'</b></div></div>'}
+ var pp=E.pend;$('mdP').innerHTML=pp?'<p>'+(pp.d===1?'<b class="up">매수</b>':'<b class="dn">매도</b>')+' 신호 '+pp.sc+'점<span>승인하면 바로 주문</span></p><div><button class="ok" data-pa="ok">주문 실행</button><button class="no" data-pa="no">무시</button></div>':'';
  var lg=S.log;$('log').innerHTML=lg.length?lg.map(function(l){var ago=S.bar-l.at;return '<p><span>'+(ago<1?'방금':ago+'봉')+'</span><i class="tg '+l.c+'">'+l.t+'</i><b>'+l.x+'</b><em class="'+l.rc+'">'+l.r+'</em></p>'}).join(''):'<p class="em">새 봉마다 미분 엔진이 검사해요</p>'}
+var MODE='auto';
+qa('.mdS button').forEach(function(b){b.onclick=function(){MODE=b.dataset.m;qa('.mdS button').forEach(function(x){x.classList.toggle('on',x===b)});if(MODE==='auto'){ENG.nq.pend=null;ENG.gd.pend=null}panel()}});
+document.addEventListener('click',function(e){var t=e.target.closest('[data-pa]');if(!t)return;var E=eng(),q=E.pend;if(!q)return;
+ if(t.dataset.pa==='ok'){if(E.S.pos){E.log('확인','x','이미 포지션 보유 중','취소','mu')}else{var b=E.B[E.B.length-1];E.enter(q.d,q.sc,b.c,q.atr,b)}}else{E.log('무시','x',(q.d===1?'매수':'매도')+' 신호 무시 · '+q.sc+'점','무시','mu')}
+ E.pend=null;panel();draw()});
 var speed=4;
 qa('.sp button').forEach(function(b){b.onclick=function(){speed=+b.dataset.s;qa('.sp button').forEach(function(x){x.classList.toggle('on',x===b)})}});
 qa('.sy button').forEach(function(b){b.onclick=function(){K=b.dataset.k;qa('.sy button').forEach(function(x){x.classList.toggle('on',x===b)});panel();draw()}});
