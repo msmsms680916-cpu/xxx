@@ -169,6 +169,23 @@ nav button.on{color:var(--gd)}
 .fills.steps li{display:flex;border-bottom:0;padding:8px 0}
 .fills.steps span,.fills.accts span{white-space:normal}
 .accts em{font-style:normal}
+
+/* 손절·익절 설정 */
+.fills.risk li{display:flex;align-items:center;gap:10px;padding:13px 12px;grid-template-columns:none}
+.risk div{flex:1;min-width:0}
+.risk b{display:block;font-size:14.5px}
+.risk b i{font-style:normal;font-size:12px;font-weight:900;margin-left:6px;padding:1px 7px;border-radius:7px}
+.risk .sl i{background:rgba(255,77,94,.15);color:var(--up)}.risk .tp i{background:rgba(53,224,138,.15);color:var(--ok)}.risk .ot i{background:rgba(255,179,71,.15);color:var(--gd)}
+.risk small{font-size:12px;color:var(--mu)}
+.stp{display:flex;align-items:center;gap:4px;flex:none}
+.stp button{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.08);font-size:18px;font-weight:900;line-height:1}
+.stp output{min-width:56px;text-align:center;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
+.rk-foot{display:flex;align-items:center;gap:10px;margin-top:8px}
+.rk-foot button{flex:none;height:32px;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.08);font-size:12.5px;font-weight:800}
+.rk-foot small{font-size:12px;color:var(--mu)}
+.lim{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--mu)}
+.lim b{font-size:13px;display:inline}
+@media(max-width:360px){.stp output{min-width:46px;font-size:15px}.stp button{width:30px;height:30px}}
 /* ═══ PC 넓은 화면: 왼쪽 차트 크게 · 오른쪽 자동매매 ═══ */
 @media(min-width:1000px){
  #app{max-width:none}
@@ -206,6 +223,7 @@ nav button.on{color:var(--gd)}
      <div class="cd pos"><span class="sd none" id="psd">대기</span><div><small id="pinfo">자동 감시 중</small><b class="num" id="pent">신호를 기다리는 중</b></div><strong class="num" id="ppl"></strong></div>
      <div class="cd"><small>신호 강도</small><b class="num" id="sig">-</b><div class="gauge"><u id="sigG" style="width:0"></u></div></div>
      <div class="cd"><small>오늘 체결</small><b class="num" id="cnt">0건</b><div class="gauge"><u id="cntG" style="width:0"></u></div></div>
+     <div class="cd lim" id="slTp"><span>손절 <b class="num up" id="vSL">-</b></span><span>익절 <b class="num" id="vTP" style="color:var(--ok)">-</b></span><span>오늘 <b class="num" id="vDay">$0</b></span></div>
      <div class="cd"><small>기울기 P′</small><b class="num" id="d1">-</b></div>
      <div class="cd"><small>가속도 P″</small><b class="num" id="d2">-</b></div>
     </div>
@@ -225,7 +243,10 @@ nav button.on{color:var(--gd)}
 
   <!-- 설정 -->
   <section class="vw" id="v-set">
-   <h3 style="margin-top:4px">자동 보호<small>켜짐/꺼짐</small></h3>
+   <h3 style="margin-top:4px">손절 · 익절<small id="rr">손익비 1 : 2.0</small></h3>
+   <ul class="fills risk" id="riskL"></ul>
+   <div class="rk-foot"><button id="rkReset">기본값으로</button><small>ATR = 평소 움직이는 폭 · 자동 조정</small></div>
+   <h3>자동 보호<small>켜짐/꺼짐</small></h3>
    <ul class="fills set" id="setL"></ul>
    <button class="stop" id="stopBtn2">비상 정지</button>
   </section>
@@ -329,16 +350,25 @@ function sig(B){var E=ema(B,8),n=E.length,atr=SYM[sym].vol*Math.pow(tf,.45),d1=(
  return{d1:d1,d0:d0,d2:d2,sc:sc}}
 function now(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function fill(t,txt,pl){FILLS.unshift({tm:now(),t:t,txt:txt,pl:pl});if(FILLS.length>50)FILLS.pop();CNT++;listFills()}
+function closePos(price,why){var S=SYM[POS.s],pl=(POS.side==='buy'?price-POS.p:POS.p-price)*S.pv*POS.lot;DAYPL+=pl;fill('ex',S.name+' '+why+' '+fmt(price,POS.s),pl);var B=data[POS.k];B[B.length-1].m=POS.side==='buy'?-2:2;POS=null;toast(why+' '+(pl>=0?'+$':'-$')+Math.abs(pl).toFixed(2))}
+/* 매 틱: 손절·익절·추적손절 확인 */
+function guard(){if(!POS||POS.k!==sym+tf)return;var B=bars(),c=B[B.length-1].c,r=RK(),buy=POS.side==='buy';
+ if(buy?c>POS.best:c<POS.best)POS.best=c;
+ var trail=buy?POS.best-POS.at*r.tr:POS.best+POS.at*r.tr;if((buy&&trail>POS.p&&trail>POS.sl)||(!buy&&trail<POS.p&&trail<POS.sl)){POS.sl=trail;POS.trl=true}
+ if(buy?c<=POS.sl:c>=POS.sl)closePos(c,POS.trl?'추적손절':'손절');else if(buy?c>=POS.tp:c<=POS.tp)closePos(c,'익절')}
 function decide(B,closed){if(HALT)return;var s=sig(B),last=B[B.length-1];
  if(POS&&POS.k===sym+tf){var exit=POS.side==='buy'?(s.d0>0&&s.d1<=0):(s.d0<0&&s.d1>=0);
-  POS.n=(POS.n||0)+1;if(POS.n>=10)exit=true;
-  if(exit){var pl=(POS.side==='buy'?last.c-POS.p:POS.p-last.c)*SYM[POS.s].pv*SYM[POS.s].lot;fill('ex',SYM[POS.s].name+' 청산 '+fmt(last.c,POS.s),pl);last.m=POS.side==='buy'?-2:2;POS=null}}
+  POS.n=(POS.n||0)+1;if(POS.n>=14)exit=true;
+  if(exit)closePos(last.c,'조기 청산')}
  else if(!POS&&s.sc>=70){var side=s.d0<=0&&s.d1>0?'buy':s.d0>=0&&s.d1<0?'sell':(s.sc>=78&&s.d1*s.d2>0?(s.d1>0?'buy':'sell'):null);
-  if(side){POS={side:side,p:last.c,s:sym,k:sym+tf};fill(side,SYM[sym].name+' '+(side==='buy'?'매수':'매도')+' '+fmt(last.c)+' · '+s.sc+'점',null);last.m=side==='buy'?1:-1;toast((side==='buy'?'매수':'매도')+' 진입 · 신호 '+s.sc+'점')}}}
+  var r=RK();if(side&&(-DAYPL>=BAL*r.day/100)){toast('하루 손실 한도 · 오늘은 쉬어요');side=null}if(side&&(ENT[sym]||0)>=r.max){side=null}
+  if(side){var at=atrOf(B),S=SYM[sym],sd=at*r.sl,lot=Math.max(0.01,Math.min(1,Math.round(BAL*r.risk/100/(sd*S.pv)*100)/100));ENT[sym]=(ENT[sym]||0)+1;
+   POS={side:side,p:last.c,s:sym,k:sym+tf,lot:lot,at:at,sl:side==='buy'?last.c-sd:last.c+sd,tp:side==='buy'?last.c+at*r.tp:last.c-at*r.tp,best:last.c};
+   fill(side,SYM[sym].name+' '+(side==='buy'?'매수':'매도')+' '+fmt(last.c)+' · '+lot.toFixed(2)+'랏',null);last.m=side==='buy'?1:-1;toast((side==='buy'?'매수':'매도')+' 진입 · 신호 '+s.sc+'점')}}}
 var DR={};
-function step(){var B=bars(),k=sym+tf,b=B[B.length-1],v=SYM[sym].vol*Math.pow(tf,.45)*.32;DR[k]=DR[k]||0;b.c+=(Math.random()-.5)*v+DR[k]*v*.55;b.h=Math.max(b.h,b.c);b.l=Math.min(b.l,b.c);b.v+=Math.random()*40;
- tick++;var every=tf===1?10:tf===10?16:22;if(tick%every===0){DR[k]=DR[k]*.8+(Math.random()-.5)*1.4;decide(B,true);B.push({o:b.c,h:b.c,l:b.c,c:b.c,v:60,m:0});if(B.length>200)B.shift()}
- if($('v-trade').classList.contains('on'))draw()}
+function step(){var B=bars(),k=sym+tf,b=B[B.length-1],v=SYM[sym].vol*Math.pow(tf,.45)*.32;DR[k]=DR[k]||0;b.c+=(Math.random()-.5)*v+DR[k]*v*.06;b.h=Math.max(b.h,b.c);b.l=Math.min(b.l,b.c);b.v+=Math.random()*40;
+ tick++;var every=tf===1?10:tf===10?16:22;if(tick%every===0){DR[k]=DR[k]*.8+(Math.random()-.5)*1.4;decide(B,true);if(++DAYB>=96){DAYB=0;DAYPL=0;ENT={}}B.push({o:b.c,h:b.c,l:b.c,c:b.c,v:60,m:0});if(B.length>200)B.shift()}
+ guard();if($('v-trade').classList.contains('on'))draw()}
 
 /* ═══ 차트 그리기 ═══ */
 var cv=$('cv'),x=cv.getContext('2d'),dpr=Math.min(window.devicePixelRatio||1,2);
@@ -357,7 +387,10 @@ function draw(){var r=cv.getBoundingClientRect();if(!r.width)return;var W=r.widt
   if(d.m){var by=d.m>0?Y(d.l)+12:Y(d.h)-12,c2=Math.abs(d.m)===1?(d.m>0?'#ff4d5e':'#3d8bff'):'#e9eefc';x.fillStyle=c2;x.beginPath();
    if(d.m>0){x.moveTo(cx,by-6);x.lineTo(cx-5,by+3);x.lineTo(cx+5,by+3)}else{x.moveTo(cx,by+6);x.lineTo(cx-5,by-3);x.lineTo(cx+5,by-3)}x.fill()}}
  [[E2,'rgba(160,120,255,.85)',1.4],[E,'#ffb347',2]].forEach(function(L){x.strokeStyle=L[1];x.lineWidth=L[2];x.beginPath();for(var j=0;j<N;j++){var px=j*cw+cw/2,py=Y(L[0][j]);j?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()});
- if(POS&&POS.k===sym+tf){var ey=Y(POS.p);x.setLineDash([6,4]);x.strokeStyle='#ffb347';x.lineWidth=1;x.beginPath();x.moveTo(0,ey);x.lineTo(W-RW,ey);x.stroke();x.setLineDash([]);x.fillStyle='#ffb347';x.font='bold 11px sans-serif';x.fillText('진입 '+fmt(POS.p),6,ey-5)}
+ if(POS&&POS.k===sym+tf){x.lineWidth=1;x.font='bold 12px sans-serif';
+  var LS=[[POS.p,'#ffb347','진입 ',[6,4]],[POS.sl,POS.trl?'#ffd166':'#ff4d5e',POS.trl?'추적손절 ':'손절 ',[2,4]],[POS.tp,'#35e08a','익절 ',[2,4]]].map(function(L){var yy=Math.max(14,Math.min(pH-4,Y(L[0])));x.setLineDash(L[3]);x.strokeStyle=L[1];x.beginPath();x.moveTo(0,yy);x.lineTo(W-RW,yy);x.stroke();return {y:yy,t:L[2]+fmt(L[0]),c:L[1]}});x.setLineDash([]);
+  /* 글자 겹침 방지: 위에서부터 14px 간격 */
+  LS.sort(function(a,b){return a.y-b.y});var ty=-1e9;LS.forEach(function(l){var t=Math.max(l.y-4,ty+14);ty=t;var w=x.measureText(l.t).width;x.fillStyle='rgba(10,12,20,.78)';x.fillRect(4,t-11,w+6,14);x.fillStyle=l.c;x.fillText(l.t,7,t)})}
  var last=D[N-1],ly=Y(last.c),uc=last.c>=last.o;x.setLineDash([3,3]);x.strokeStyle=uc?'#ff4d5e':'#3d8bff';x.lineWidth=1;x.beginPath();x.moveTo(0,ly);x.lineTo(W-RW,ly);x.stroke();x.setLineDash([]);
  x.fillStyle=uc?'#ff4d5e':'#3d8bff';x.fillRect(W-RW,ly-10,RW,20);x.fillStyle='#fff';x.font='bold 11px sans-serif';x.fillText(fmt(last.c),W-RW+5,ly+4);
  panel(B,last)}
@@ -368,9 +401,10 @@ function panel(B,last){var ch=(last.c/B[0].o-1)*100,s=sig(B);
  $('sig').textContent=s.sc+'점';$('sigG').style.width=s.sc+'%';
  $('d1').textContent=(s.d1>=0?'+':'')+s.d1.toFixed(2);$('d1').className='num '+(s.d1>=0?'up':'dn');
  $('d2').textContent=(s.d2>=0?'+':'')+s.d2.toFixed(2);$('d2').className='num '+(s.d2>=0?'up':'dn');
+ var rr=RK();$('vSL').textContent=POS?fmt(POS.sl,POS.s):'ATR×'+rr.sl.toFixed(1);$('vTP').textContent=POS?fmt(POS.tp,POS.s):'ATR×'+rr.tp.toFixed(1);$('vDay').textContent=(DAYPL>=0?'+$':'-$')+Math.abs(DAYPL).toFixed(2);$('vDay').className='num '+(DAYPL>=0?'up':'dn');
  $('cnt').textContent=CNT+'건';$('cntG').style.width=Math.min(100,CNT*8)+'%';
- if(POS){var S=SYM[POS.s],cur=bars()===data[POS.k]?last.c:data[POS.k][data[POS.k].length-1].c,pl=(POS.side==='buy'?cur-POS.p:POS.p-cur)*S.pv*S.lot;
-  $('psd').className='sd '+POS.side;$('psd').textContent=POS.side==='buy'?'매수':'매도';$('pinfo').textContent=S.name+' · '+S.lot.toFixed(2)+'랏';$('pent').textContent='진입 '+fmt(POS.p,POS.s);
+ if(POS){var S=SYM[POS.s],cur=bars()===data[POS.k]?last.c:data[POS.k][data[POS.k].length-1].c,pl=(POS.side==='buy'?cur-POS.p:POS.p-cur)*S.pv*POS.lot;
+  $('psd').className='sd '+POS.side;$('psd').textContent=POS.side==='buy'?'매수':'매도';$('pinfo').textContent=S.name+' · '+POS.lot.toFixed(2)+'랏';$('pent').textContent='진입 '+fmt(POS.p,POS.s);
   $('ppl').textContent=(pl>=0?'+$':'-$')+Math.abs(pl).toFixed(2);$('ppl').className='num '+(pl>=0?'up':'dn')}
  else{$('psd').className='sd none';$('psd').textContent=HALT?'정지':'대기';$('pinfo').textContent=HALT?'비상 정지 중':'자동 감시 중';$('pent').textContent=HALT?'새 진입 멈춤':'신호를 기다리는 중';$('ppl').textContent=''}}
 
@@ -384,7 +418,7 @@ function setList(){$('setL').innerHTML=PL.map(function(p){return '<li><div><b>'+
 $('setL').onclick=function(e){var b=e.target.closest('[data-p]');if(!b)return;PROT[b.dataset.p]=PROT[b.dataset.p]?0:1;setList();toast(PROT[b.dataset.p]?'켰어요':'껐어요')};
 
 /* ═══ 비상 정지 · 재개 ═══ */
-function halt(){HALT=!HALT;if(HALT&&POS){var B=data[POS.k],c=B[B.length-1].c,S=SYM[POS.s],pl=(POS.side==='buy'?c-POS.p:POS.p-c)*S.pv*S.lot;fill('ex',S.name+' 비상 청산 '+fmt(c,POS.s),pl);POS=null}
+function halt(){HALT=!HALT;if(HALT&&POS){var B=data[POS.k];closePos(B[B.length-1].c,'비상 청산')}
  $('auto').classList.toggle('off',HALT);$('autoT').innerHTML=HALT?'정지':'AUTO<span class="x"> 24H</span>';
  ['stopBtn','stopBtn2'].forEach(function(i){$(i).textContent=HALT?'자동매매 재개':'비상 정지';$(i).classList.toggle('go',HALT)});toast(HALT?'비상 정지 · 새 진입을 멈췄어요':'자동매매를 다시 시작해요');draw()}
 $('stopBtn').onclick=halt;$('stopBtn2').onclick=halt;
@@ -394,6 +428,18 @@ $('sym').onclick=function(e){var b=e.target.closest('[data-s]');if(!b)return;sym
 $('tf').onclick=function(e){var b=e.target.closest('[data-t]');if(!b)return;tf=+b.dataset.t;qa('#tf button').forEach(function(x){x.classList.toggle('on',x===b)});draw()};
 
 
+
+/* ═══ 손절·익절 설정 (EA 입력값과 같은 이름·의미) ═══ */
+var RK_DEF={sl:1.5,tp:3.0,tr:1.5,risk:1.0,day:3,max:6},BAL=10000,DAYPL=0,ENT={},DAYB=0;
+var RK_DEF_ROWS=[['sl','손절','sl','ATR ×','이만큼 반대로 가면 손절',0.5,3,0.1],['tp','익절','tp','ATR ×','이만큼 수익이 나면 익절',1,6,0.5],['tr','추적손절','ot','ATR ×','수익 나면 손절선이 따라옴',0.5,3,0.1],
+ ['risk','1회 위험','ot','%','한 번에 잔고의 몇 %까지',0.5,3,0.5],['day','하루 손실 한도','ot','%','이만큼 잃으면 그날 정지',1,10,1],['max','하루 최대 진입','ot','회','종목별 하루 진입 횟수',1,20,1]];
+function RK(){if(!ST.risk)ST.risk=JSON.parse(JSON.stringify(RK_DEF));return ST.risk}
+function riskList(){var r=RK();$('riskL').innerHTML=RK_DEF_ROWS.map(function(x){var v=r[x[0]];return '<li><div><b class="'+x[2]+'">'+x[1]+'<i>'+(x[3]==='ATR ×'?'ATR × '+v.toFixed(1):v+(x[3]))+'</i></b><small>'+x[4]+'</small></div><div class="stp"><button data-rk="'+x[0]+'" data-d="-1" aria-label="'+x[1]+' 줄이기">−</button><output>'+(x[3]==='ATR ×'?v.toFixed(1):v)+'</output><button data-rk="'+x[0]+'" data-d="1" aria-label="'+x[1]+' 늘리기">+</button></div></li>'}).join('');
+ $('rr').textContent='손익비 1 : '+(r.tp/r.sl).toFixed(1)}
+$('riskL').onclick=function(e){var b=e.target.closest('[data-rk]');if(!b)return;var k=b.dataset.rk,row=RK_DEF_ROWS.filter(function(x){return x[0]===k})[0],r=RK();
+ r[k]=Math.round(Math.min(row[6],Math.max(row[5],r[k]+row[7]*(+b.dataset.d)))*10)/10;save();riskList();draw()};
+$('rkReset').onclick=function(){ST.risk=JSON.parse(JSON.stringify(RK_DEF));save();riskList();draw();toast('기본값으로 돌렸어요')};
+function atrOf(B){var a=B.slice(-15,-1),t=0;a.forEach(function(d){t+=d.h-d.l});return t/a.length}
 /* ═══ 회원 · 계좌 (시연: 이 기기 localStorage. 실서버는 Supabase — bhf 개발자판 참고) ═══ */
 var ST={user:null,accts:[],push:true};
 try{var sv=JSON.parse(localStorage.getItem('bhf-term-v1'));if(sv)ST=sv}catch(e){}
@@ -420,7 +466,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('[data-t]')
  if(k==='risk')alert('자동매매는 원금 손실이 날 수 있고 수익을 보장하지 않아요.\n매매는 내 계좌의 MT5가 직접 실행해요.\n처음에는 꼭 데모 계좌로 시험하세요.');
  if(k==='out'){ST.user=null;save();history.pushState(null,'',location.pathname+location.search);show('trade');needLogin()}});
 window.addEventListener('resize',draw);
-setList();listFills();show((location.hash||'#trade').slice(1));needLogin();setInterval(step,250);
+riskList();setList();listFills();show((location.hash||'#trade').slice(1));needLogin();setInterval(step,250);
 })();
 </script>
 </body>
